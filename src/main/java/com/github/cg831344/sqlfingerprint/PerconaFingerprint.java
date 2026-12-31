@@ -12,7 +12,7 @@ import com.github.cg831344.sqlfingerprint.internal.Utf8;
  * {@code github.com/percona/go-mysql/query}, pinned to version
  * {@code v0.0.0-20260721111653-2a02c0e64767} (commit {@link #UPSTREAM_COMMIT}).
  *
- * <p>V2 fixes scanner errors in the original implementation. It retains the
+ * <p>V3 fixes scanner errors in the original implementation. It retains the
  * upstream ID calculation and formatting rules. See docs/COMPATIBILITY.md
  * for differences in fingerprint text.</p>
  *
@@ -39,7 +39,7 @@ public final class PerconaFingerprint {
      * Stable identifier of this algorithm. Use it as part of any aggregation
      * key so results are never mixed with other algorithms or versions.
      */
-    public static final String ALGORITHM_ID = "PERCONA_JAVA_V2";
+    public static final String ALGORITHM_ID = "PERCONA_JAVA_V3";
 
     private static final char[] HEX = "0123456789abcdef".toCharArray();
 

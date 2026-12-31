@@ -12,12 +12,12 @@ import com.github.cg831344.sqlfingerprint.starrocks.StarRocksFingerprint;
 
 /**
  * Shadow computation for a Flink job: keeps the legacy {@code sql_hash},
- * computes the Percona query ID and the STARROCKS_V2 result next to it, and
+ * computes the Percona query ID and the STARROCKS_V3 result next to it, and
  * builds aggregation keys that are isolated by source, dialect, algorithm,
  * switch and database.
  *
  * <p>Events that the collector flagged as truncated or too long, inputs the
- * library cannot process, and inputs on which STARROCKS_V2 detects an
+ * library cannot process, and inputs on which STARROCKS_V3 detects an
  * unclosed string, identifier or comment are emitted without any aggregation
  * key and counted in {@code sqlFingerprintUnusable}. They must not be added to
  * the normal aggregation tables. The detection is not a syntax check and does

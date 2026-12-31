@@ -27,7 +27,7 @@ import org.junit.jupiter.api.TestFactory;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-/** Fixed Go inputs and results, with explicit expectations for V2 differences. */
+/** Fixed Go inputs and results, with explicit expectations for V3 differences. */
 public class Baseline60Test {
     static final int CASE_COUNT = 60;
 

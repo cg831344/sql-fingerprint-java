@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import com.github.cg831344.sqlfingerprint.PerconaFingerprint;
 
-/** Acceptance targets of STARROCKS_V2. */
+/** Acceptance targets of STARROCKS_V3. */
 class StarRocksFingerprintTest {
 
     private static String fp(String sql) {
@@ -136,11 +136,11 @@ class StarRocksFingerprintTest {
     @Test
     void resultCarriesItsOwnAlgorithmIdentity() {
         StarRocksFingerprint.Result r = StarRocksFingerprint.analyze("SELECT data -> 'name' FROM users");
-        assertEquals("STARROCKS_V2", r.algorithmId());
+        assertEquals("STARROCKS_V3", r.algorithmId());
         assertEquals(StarRocksFingerprint.Status.OK, r.status());
         assertEquals(StarRocksFingerprint.Reason.NONE, r.reason());
         assertTrue(r.isReliable());
-        assertEquals(Optional.of("STARROCKS_V2:" + r.queryId().get()), r.aggregationKey());
+        assertEquals(Optional.of("STARROCKS_V3:" + r.queryId().get()), r.aggregationKey());
         assertEquals(PerconaFingerprint.id("select data -> ? from users"), r.queryId().get());
         assertEquals(PerconaFingerprint.analyze("SELECT data -> 'name' FROM users").queryId(), r.queryId().get());
         assertFalse(r.toString().contains("select data"), "toString must not reveal the fingerprint text");

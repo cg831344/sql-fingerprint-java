@@ -9,14 +9,14 @@ import com.github.cg831344.sqlfingerprint.internal.GoQueryFingerprint;
 import com.github.cg831344.sqlfingerprint.internal.Utf8;
 
 /**
- * Uses the same V2 scanner and query ID calculation as {@link PerconaFingerprint}.
+ * Uses the same V3 scanner and query ID calculation as {@link PerconaFingerprint}.
  * The result also reports whether the fingerprint can be used for grouping.
  * An empty fingerprint or an unclosed string, identifier, comment or value
  * list is unreliable. This scan cannot detect every form of truncated SQL.
  */
 public final class StarRocksFingerprint {
     /** Identifier of this extension. Change it whenever a rule changes. */
-    public static final String ALGORITHM_ID = "STARROCKS_V2";
+    public static final String ALGORITHM_ID = "STARROCKS_V3";
 
     /** Whether the result may be used as an aggregation key. */
     public enum Status {
@@ -165,7 +165,7 @@ public final class StarRocksFingerprint {
         }
 
         /**
-         * {@code STARROCKS_V2:<queryId>}, or empty when the result is not
+         * {@code STARROCKS_V3:<queryId>}, or empty when the result is not
          * {@link Status#OK}.
          */
         public Optional<String> aggregationKey() {

@@ -64,7 +64,7 @@ class ConcurrencyTest {
                     }
                     Result sr = StarRocksFingerprint.analyze(sqls[i]);
                     if (!expectedStarRocks[i].equals(sr)) {
-                        failures.add("thread " + thread + " STARROCKS_V2 result differs for input " + quote(sqls[i]));
+                        failures.add("thread " + thread + " STARROCKS_V3 result differs for input " + quote(sqls[i]));
                     }
                     if (sr.isReliable() != sr.aggregationKey().isPresent()) {
                         failures.add("aggregation key presence does not match status");

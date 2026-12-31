@@ -13,15 +13,21 @@
 
 `pt-fingerprint`, database-native digests and Druid were not used as references.
 
-## V2 behavior
+## V3 behavior
 
 Both public APIs use the same scanner. The original Go data stays in
-[expected.jsonl](../src/test/resources/baseline/expected.jsonl). V2 corrects known errors in that implementation.
+[expected.jsonl](../src/test/resources/baseline/expected.jsonl). V3 retains the V2 results for those 60 inputs.
 `id(text)` still computes the last eight bytes of MD5 over UTF-8 as 16 uppercase
 hex digits. Changing the text changes the grouping input.
 
-| SQL fragment | V2 fingerprint | Reason |
+| SQL fragment | V3 fingerprint | Reason |
 |---|---|---|
+| `id IN (WITH c AS (SELECT 1) SELECT * FROM c)` | `id in(with c as (select ?) select * from c)` | Preserve the CTE and its source tables. |
+| `id IN (1,(SELECT k FROM t))` | `id in(?,(select k from t))` | A scalar query in any position preserves the list structure. |
+| `id IN /* note */ (1,2)` | `id in(?+)` | Skip ordinary comments before the list. |
+| `OVER(ORDER BY a ASC,b DESC)` | `over(order by a,b desc)` | Remove the default direction in each window. |
+| `MAP{1:-2,3:4}, arr[2:5]` | `map{?:?,?:?}, arr[?:?]` | Normalize keys, values and slice bounds. |
+| `[TRUE, NULL], struct(1, FALSE)` | `[?, ?], struct(?, ?)` | Normalize literal arguments and elements. Keep predicates such as `IS NULL` and `IS FALSE`. |
 | `a IN(1)` and `a IN (1,2)` | `a in(?+)` | Output grows as needed, even for repeated single-item lists. |
 | `a-b`, `a+b`, `b` | `a-b`, `a+b`, `b` | Keep the operands and operator. |
 | `a=-12.25`, `1e+3`, `a+1` | `a=?`, `?`, `a+?` | Distinguish signed literals, exponents and addition. |
@@ -34,8 +40,12 @@ hex digits. Changing the text changes the grouping input.
 ## Preserved behavior and limits
 
 - `id=1`, `id = 1` and `id=1;` still yield `id=?`, `id = ?` and `id=?;`.
-- Values lists still collapse across different row counts and widths. A list
-  beginning with a SELECT subquery retains the nested query structure.
+- Ordinary `IN` and `VALUES` lists still collapse across widths and row counts.
+  A parenthesized expression starting with `SELECT` or `WITH` preserves the
+  structure of the entire list, including other rows in a multi-row insert.
+- JSON path strings and quoted keys in `map` and `named_struct` are treated
+  as literals. Array length, CTE names and identifiers remain part of the
+  fingerprint. Aliases and equivalent query rewrites can yield different IDs.
 - `replaceNumbersInWords` remains a per-call option. The scanner uses the
   original Go Unicode lowercase table. Unpaired Java surrogates are rejected.
 - `PerconaFingerprint` returns diagnostic text for incomplete SQL. Use

@@ -113,7 +113,7 @@ class GoDifferentialTest {
         }
         System.out.printf("Go vs Java: %d cases, %d identical, %d changed (including %d Go panics)%n",
                 corpus.size(), corpus.size() - changes.size(), changes.size(), recovered);
-        Path expected = probeDir.resolve("java-v2-differences.tsv");
+        Path expected = probeDir.resolve("java-v3-differences.tsv");
         List<String> recorded = Files.readAllLines(expected, StandardCharsets.UTF_8);
         assertEquals(recorded.size(), changes.size(), "number of differences from Go");
         for (int i = 0; i < changes.size(); i++) {

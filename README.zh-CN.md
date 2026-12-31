@@ -2,8 +2,8 @@
 
 面向 Java 8+ 的 SQL 指纹与 Query ID 库，源自 [Percona Go 实现](https://github.com/percona/go-mysql/blob/2a02c0e647674249997e5bb34fd115db5ebde7df/query/query.go)。无运行时依赖，线程安全。
 
-- **PERCONA_JAVA_V2** 修复了紧凑列表、运算符、数组、引号和注释的处理错误，保持原有空格和分号规则。
-- **STARROCKS_V2** 复用同一套指纹规则，额外提供输入长度限制、可靠性状态和聚合键。
+- **PERCONA_JAVA_V3** 保留列表内的 CTE 和嵌套子查询结构，归一化窗口排序和集合字面量，保持原有空格和分号规则。
+- **STARROCKS_V3** 复用同一套指纹规则，额外提供输入长度限制、可靠性状态和聚合键。
 
 本项目未获得 Percona 背书。来源与许可见 [NOTICE](NOTICE) 与 [LICENSE](LICENSE)。
 
@@ -13,15 +13,41 @@
 
 ## 依赖
 
-在项目根目录运行 `mvn install` 后，可在本地引用开发版。
+通过 [JitPack](https://jitpack.io/#cg831344/sql-fingerprint-java) 发布。Maven 项目中先添加仓库，再添加依赖：
 
 ```xml
+<repositories>
+  <repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+  </repository>
+</repositories>
+
 <dependency>
   <groupId>com.github.cg831344</groupId>
   <artifactId>sql-fingerprint-java</artifactId>
-  <version>0.2.0-SNAPSHOT</version>
+  <version>v0.2.0</version>
+  <!-- 填已推送的 tag（如 v0.2.0）、commit hash，或 main-SNAPSHOT -->
 </dependency>
 ```
+
+Gradle：
+
+```groovy
+repositories {
+    maven { url 'https://jitpack.io' }
+}
+
+dependencies {
+    implementation 'com.github.cg831344:sql-fingerprint-java:v0.2.0'
+}
+```
+
+JitPack 按需构建：每次向 GitHub 推送新的 tag 或 commit 后，需要打开
+[JitPack 页面](https://jitpack.io/#cg831344/sql-fingerprint-java) 对该版本触发一次构建，
+构建成功（绿色）后才能拉到依赖。
+
+本地开发时在项目根目录运行 `mvn install`，改用 `0.2.0-SNAPSHOT` 即可。
 
 ## 使用
 
@@ -46,15 +72,21 @@ PerconaFingerprint.fingerprint("SELECT c FROM org235.t", true); // "select c fro
 
 // StarRocks 扩展：必须显式选择
 StarRocksFingerprint.Result r = StarRocksFingerprint.analyze("SELECT array_map(x -> x + 1, [1,2,3])");
-r.algorithmId();       // "STARROCKS_V2"
+r.algorithmId();       // "STARROCKS_V3"
 r.fingerprint().get(); // "select array_map(x -> x + ?, [?,?,?])"
 r.isReliable();        // 空输入、超长、明显未闭合时为 false
-r.aggregationKey();    // "STARROCKS_V2:<id>"，不可靠时为空
+r.aggregationKey();    // "STARROCKS_V3:<id>"，不可靠时为空
 ```
 
 聚合时请把 `PerconaFingerprint.ALGORITHM_ID`（或 `Result.algorithmId()`）与来源、方言、开关、库名一起放入聚合键，避免不同算法/版本的结果混在一起。
 
 指纹文本仍可能残留字面量（例如表名、列名），不要把指纹文本或原始 SQL 写入日志。
+
+## 从 V2 升级
+
+V3 会区分 `IN (WITH ... SELECT ...)` 和 `IN (1,2)`，也会合并窗口排序中显式和省略默认 `ASC` 的写法。部分 SQL 的 Query ID 会变化，指纹文本相同时 ID 算法不变。
+
+请重新编译引用算法常量的调用方，按算法标识分别聚合 V2 和 V3 的结果。详见[兼容性说明](docs/COMPATIBILITY.md)。
 
 ## 从 0.1.0 升级
 

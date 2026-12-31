@@ -32,6 +32,7 @@ package com.github.cg831344.sqlfingerprint.internal;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.BitSet;
 
 import com.github.cg831344.sqlfingerprint.UpstreamPanicException;
 
@@ -64,7 +65,6 @@ public final class GoQueryFingerprint {
     private static final int MAX_SUBQUERY_DEPTH = 128;
     private static final byte[] VALUE_LIST_MARK = "(?+)".getBytes(StandardCharsets.UTF_8);
     private static final byte[] EMPTY_VALUE_LIST = "()".getBytes(StandardCharsets.UTF_8);
-    private static final byte[] SELECT_PREFIX = "select".getBytes(StandardCharsets.UTF_8);
 
     /** State the scan ended in; callers may use it to detect unclosed constructs. */
     public byte finalState = unknown;
@@ -78,6 +78,9 @@ public final class GoQueryFingerprint {
     private int pr = 0; // previous rune
     private byte s = unknown; // current state
     private byte sqlState = unknown;
+    private int parentheses;
+    private BitSet orderByLevels;
+    private int collectionDepth;
     private int cpFromOffset = 0;
     private boolean executableComment;
     private int depth;
@@ -99,6 +102,9 @@ public final class GoQueryFingerprint {
         this.pr = 0;
         this.s = unknown;
         this.sqlState = unknown;
+        this.parentheses = 0;
+        this.orderByLevels = null;
+        this.collectionDepth = 0;
         this.cpFromOffset = 0;
         this.executableComment = false;
         this.replaceNumbersInWords = replaceNumbersInWords;
@@ -188,6 +194,9 @@ public final class GoQueryFingerprint {
                 byte[] left = GoStrings.toLower(q, cpFromOffset, qi);
                 append(left);
                 prevWord = Utf8.toString(left, 0, left.length);
+                if (tryList(qi)) {
+                    return;
+                }
             }
             skipComment(qi);
             if (next < q.length && isWordChar(q[next]) && fi > 0
@@ -199,21 +208,31 @@ public final class GoQueryFingerprint {
             return;
         }
 
+        int literalLength;
         if (isDigit(r)) {
-            if (s != inWord || pr == '(' || pr == ',' || pr == '[') {
+            if (s != inWord || startsValue(pr)) {
                 cpToOffset = qi;
                 s = inNumber;
             } else if (replaceNumbersInWords) {
                 cpToOffset = qi;
                 s = inNumberInWord;
             }
-        } else if ((r == 'n' || r == 'N') && (s == inOp || pr == ',' || pr == '(' || pr == '[')
-                && qi + 4 < q.length && GoStrings.lower(q[qi + 1]) == 'u'
-                && GoStrings.lower(q[qi + 2]) == 'l' && GoStrings.lower(q[qi + 3]) == 'l'
-                && !isWordChar(q[qi + 4])) {
-            append(GoStrings.toLower(q, cpFromOffset, qi));
+        } else if ((literalLength = literalKeywordLength(qi, r)) > 0) {
+            if (qi > cpFromOffset) {
+                append(GoStrings.toLower(q, cpFromOffset, qi));
+            }
             append((byte) '?');
-            next = qi + 4;
+            next = qi + literalLength;
+            cpFromOffset = next;
+            s = unknown;
+        } else if ((r == 'a' || r == 'A') && isSpace(pr) && orderByLevels != null && orderByLevels.get(parentheses)
+                && keywordAt(qi, "asc") && (isSpace(q[qi + 3]) || q[qi + 3] == ','
+                    || q[qi + 3] == ')' || q[qi + 3] == ';' || isComment(qi + 3))) {
+            // ASC is the default, including immediately before a window's closing ')'.
+            if (fi > 0 && isSpace(f[fi - 1])) {
+                fi--;
+            }
+            next = qi + 3;
             cpFromOffset = next;
             s = unknown;
         } else if (isSpace(r)) {
@@ -233,26 +252,11 @@ public final class GoQueryFingerprint {
                 if (word.equals("use") && prevWord.isEmpty()) {
                     earlyReturn = "use ?";
                     return;
-                } else if ((word.equals("null") || word.equals("null,"))
-                        && !prevWord.equals("is") && !prevWord.equals("not")) {
-                    // NULL as value
-                    append((byte) '?');
-                    if (word.charAt(word.length() - 1) == ',') {
-                        append((byte) ',');
+                } else if (word.equals("by") && (prevWord.equals("order") || prevWord.endsWith("(order"))) {
+                    if (orderByLevels == null) {
+                        orderByLevels = new BitSet();
                     }
-                    append((byte) ' ');
-                    cpFromOffset = qi + 1;
-                } else if (prevWord.equals("order") && word.equals("by")) {
-                    sqlState = orderBy;
-                } else if (sqlState == orderBy && wordIn(word, "asc", "asc,")) {
-                    cpFromOffset = qi + 1;
-                    if (word.endsWith(",")) {
-                        if (fi > 0 && isSpace(f[fi - 1])) {
-                            fi--;
-                        }
-                        append((byte) ',');
-                        append((byte) ' ');
-                    }
+                    orderByLevels.set(parentheses);
                 } else if (prevWord.equals("key") && word.equals("update")) {
                     sqlState = onDupeKeyUpdate;
                 }
@@ -284,7 +288,7 @@ public final class GoQueryFingerprint {
                 && unarySign(qi)) {
             cpToOffset = qi;
             s = inNumber;
-        } else if (r == '.' && isDigit(q[next]) && (s != inWord || pr == '(' || pr == ',' || pr == '[')) {
+        } else if (r == '.' && isDigit(q[next]) && (s != inWord || startsValue(pr))) {
             cpToOffset = qi;
             s = inNumber;
         } else if (r == '=' || r == '<' || r == '>' || r == '!' || r == '+' || r == '-'
@@ -324,22 +328,81 @@ public final class GoQueryFingerprint {
             prevWord = word == null ? Utf8.toString(lower, 0, lower.length) : word;
             append(lower);
             cpFromOffset = cpToOffset;
-            if (sqlState != onDupeKeyUpdate && (r == '(' || isSpace(r))
-                    && (prevWord.equals("in") || prevWord.equals("value") || prevWord.equals("values"))) {
-                int open = skipSpaces(qi);
-                if (q[open] == '(') {
-                    scanList(open, !prevWord.equals("in"));
-                    cpFromOffset = next;
-                    pr = ')';
-                    return;
-                }
+            if ((r == '(' || isSpace(r)) && tryList(qi)) {
+                return;
             }
             if (addSpace) {
                 append((byte) ' ');
                 cpFromOffset++;
             }
         }
+        if (r == '(') {
+            parentheses++;
+        } else if (r == ')' && parentheses > 0) {
+            if (orderByLevels != null) {
+                orderByLevels.clear(parentheses);
+            }
+            parentheses--;
+        } else if (r == '[' || r == '{') {
+            collectionDepth++;
+        } else if ((r == ']' || r == '}') && collectionDepth > 0) {
+            collectionDepth--;
+        } else if (r == ';') {
+            orderByLevels = null;
+            sqlState = unknown;
+        }
         pr = r;
+    }
+
+    private boolean startsValue(int r) {
+        // A colon separates map entries and slice bounds, but can also introduce a bind parameter.
+        return r == '(' || r == ',' || r == '[' || r == '{' || (r == ':' && collectionDepth > 0);
+    }
+
+    private int literalKeywordLength(int qi, int r) {
+        boolean boundary = (isSpace(pr) || pr == 0) && qi == cpFromOffset;
+        if (r == 'n' || r == 'N') {
+            boolean value = s == inOp || startsValue(pr)
+                    || (boundary && !prevWord.equals("is") && !prevWord.equals("not"));
+            return value && keywordAt(qi, "null") ? 4 : 0;
+        }
+        // Bind booleans used as collection elements or function arguments.
+        // Keep predicate keywords such as IS TRUE, IS FALSE and ON TRUE.
+        if ((r != 't' && r != 'T' && r != 'f' && r != 'F') || (parentheses == 0 && collectionDepth == 0)) {
+            return 0;
+        }
+        if (!startsValue(pr)) {
+            if (!boundary) {
+                return 0;
+            }
+            int left = fi - 1;
+            while (left >= 0 && isSpace(f[left])) {
+                left--;
+            }
+            if (left < 0 || !startsValue(f[left])) {
+                return 0;
+            }
+        }
+        String keyword = r == 't' || r == 'T' ? "true" : "false";
+        if (!keywordAt(qi, keyword)) {
+            return 0;
+        }
+        byte end = q[skipSpaces(qi + keyword.length())];
+        return end == ',' || end == ')' || end == ']' || end == '}' || end == ':' ? keyword.length() : 0;
+    }
+
+    // The caller establishes the left boundary. Don't match WITHIN or SELECTIVE.
+    private boolean keywordAt(int start, String keyword) {
+        int end = start + keyword.length();
+        if (end >= q.length || isWordChar(q[end])) {
+            return false;
+        }
+        for (int i = 0; i < keyword.length(); i++) {
+            if (GoStrings.lower(q[start + i]) != keyword.charAt(i)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean isDigit(int r) {
@@ -361,7 +424,7 @@ public final class GoQueryFingerprint {
 
     // For "a -1" the sign is binary. For "a = -1" or "select -1" it is unary.
     private boolean unarySign(int qi) {
-        if (s == inOp || qi == 0 || pr == ',' || pr == '(' || pr == '[') {
+        if (s == inOp || qi == 0 || startsValue(pr)) {
             return true;
         }
         if (!isSpace(pr) && pr != 0) {
@@ -411,63 +474,99 @@ public final class GoQueryFingerprint {
     }
 
     private void skipComment(int i) {
-        s = unknown;
+        next = commentEnd(i);
+        s = q[i] == '/' && next == q.length ? inMLC : unknown;
+    }
+
+    private int commentEnd(int i) {
         if (q[i] == '/') {
             for (i += 2; i < q.length - 1; i++) {
                 if (q[i] == '*' && q[i + 1] == '/') {
-                    next = i + 2;
-                    return;
+                    return i + 2;
                 }
             }
-            s = inMLC;
-            next = q.length;
-        } else {
-            while (i < q.length && q[i] != '\n' && q[i] != '\r') {
-                i++;
-            }
-            // Consume the line ending as part of the comment.
-            next = i;
-            if (next < q.length) {
-                if (q[next] == '\r' && q[next + 1] == '\n') {
-                    next++;
-                }
-                next++;
-            }
+            return q.length;
         }
+        while (i < q.length && q[i] != '\n' && q[i] != '\r') {
+            i++;
+        }
+        if (i < q.length && q[i] == '\r' && q[i + 1] == '\n') {
+            i++;
+        }
+        return i < q.length ? i + 1 : i;
+    }
+
+    // Look ahead without consuming comments if there is no list.
+    private boolean tryList(int offset) {
+        if (sqlState == onDupeKeyUpdate
+                || !(prevWord.equals("in") || prevWord.equals("value") || prevWord.equals("values"))) {
+            return false;
+        }
+        int open = skipListTrivia(offset);
+        if (open >= q.length || q[open] != '(') {
+            return false;
+        }
+        scanList(open, !prevWord.equals("in"));
+        cpFromOffset = next;
+        pr = ')';
+        return true;
+    }
+
+    private int skipListTrivia(int offset) {
+        int i = skipSpaces(offset);
+        while (i < q.length && isComment(i)) {
+            i = skipSpaces(commentEnd(i));
+        }
+        return i;
     }
 
     // Skip complete rows, but never swallow a comma after an IN predicate.
     private void scanList(int open, boolean values) {
         int nesting = 1;
-        boolean first = true;
+        boolean containsQuery = false;
+        boolean afterOpen = true;
         for (int i = open + 1; i < q.length - 1; i++) {
             byte c = q[i];
-            if (c == '\'' || c == '"' || c == '`') {
-                if (!skipQuoted(i, c)) {
+            if (isComment(i)) {
+                skipComment(i);
+                if (s == inMLC) {
                     return;
                 }
                 i = next - 1;
-            } else if (isComment(i)) {
-                skipComment(i);
-                if (s == inMLC) {
+                continue;
+            }
+            // Check the first token of each parenthesized expression. A scalar
+            // subquery may be inside an extra pair of parentheses or a later row.
+            if (afterOpen && !containsQuery) {
+                if (GoStrings.isUnicodeSpace(Utf8.decodeRune(q, i))) {
+                    i += Utf8.runeWidth(q, i) - 1;
+                    continue;
+                }
+                containsQuery = keywordAt(i, "select") || keywordAt(i, "with");
+            }
+            afterOpen = c == '(';
+            if (c == '\'' || c == '"' || c == '`') {
+                if (!skipQuoted(i, c)) {
                     return;
                 }
                 i = next - 1;
             } else if (c == '(') {
                 nesting++;
             } else if (c == ')' && --nesting == 0) {
-                if (first) {
-                    appendList(open + 1, i);
-                    first = false;
-                }
-                int comma = skipSpaces(i + 1);
-                if (values && q[comma] == ',') {
-                    int row = skipSpaces(comma + 1);
-                    if (q[row] == '(') {
+                int comma = values ? skipListTrivia(i + 1) : i;
+                if (values && comma < q.length && q[comma] == ',') {
+                    int row = skipListTrivia(comma + 1);
+                    if (row < q.length && q[row] == '(') {
                         nesting = 1;
+                        afterOpen = true;
                         i = row;
                         continue;
                     }
+                }
+                if (containsQuery) {
+                    appendSubquery(open + 1, i);
+                } else {
+                    append(i == open + 1 ? EMPTY_VALUE_LIST : VALUE_LIST_MARK);
                 }
                 s = unknown;
                 next = i + 1;
@@ -478,17 +577,7 @@ public final class GoQueryFingerprint {
         next = q.length;
     }
 
-    private void appendList(int from, int to) {
-        int start = GoStrings.trimSpaceStart(q, from, to);
-        while (start < to && isComment(start)) {
-            skipComment(start);
-            start = GoStrings.trimSpaceStart(q, next, to);
-        }
-        int end = start + SELECT_PREFIX.length;
-        if (end > to || isWordChar(q[end]) || !Arrays.equals(SELECT_PREFIX, GoStrings.toLower(q, start, end))) {
-            append(from == to ? EMPTY_VALUE_LIST : VALUE_LIST_MARK);
-            return;
-        }
+    private void appendSubquery(int from, int to) {
         if (depth >= MAX_SUBQUERY_DEPTH) {
             throw new UpstreamPanicException("subquery nesting exceeds " + MAX_SUBQUERY_DEPTH + " levels");
         }

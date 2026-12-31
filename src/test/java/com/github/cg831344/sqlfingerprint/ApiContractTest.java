@@ -92,7 +92,7 @@ class ApiContractTest {
         assertEquals("v0.0.0-20260721111653-2a02c0e64767", PerconaFingerprint.UPSTREAM_VERSION);
         assertEquals("2a02c0e647674249997e5bb34fd115db5ebde7df", PerconaFingerprint.UPSTREAM_COMMIT);
         assertEquals("github.com/percona/go-mysql", PerconaFingerprint.UPSTREAM_MODULE);
-        assertEquals("PERCONA_JAVA_V2", PerconaFingerprint.ALGORITHM_ID);
+        assertEquals("PERCONA_JAVA_V3", PerconaFingerprint.ALGORITHM_ID);
     }
 
     @Test

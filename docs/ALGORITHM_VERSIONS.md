@@ -10,6 +10,8 @@ changes; an existing row is never edited.
 | `STARROCKS_V1` | 0.1.0 | Percona rules above plus: keep `->` / `->>`; `[` starts a number like `(` and `,` | initial extension | 2026-12-31 |
 | `PERCONA_JAVA_V2` | 0.2.0-SNAPSHOT | same upstream, corrected Java scanner | operators, arrays, lists, literals, comments and UTF-8 output | 2026-12-31 |
 | `STARROCKS_V2` | 0.2.0-SNAPSHOT | shared V2 scanner | same text and ID as the Java core, rejects empty fingerprints and unclosed lists for aggregation | 2026-12-31 |
+| `PERCONA_JAVA_V3` | 0.2.0-SNAPSHOT | same upstream, corrected Java scanner | preserve CTEs and nested queries in lists, handle list comments, window ordering and collection literals | 2026-12-31 |
+| `STARROCKS_V3` | 0.2.0-SNAPSHOT | shared V3 scanner | same text and ID as the Java core, detect unclosed lists even after intervening comments | 2026-12-31 |
 
 The identifier is exposed as `PerconaFingerprint.ALGORITHM_ID` and
 `StarRocksFingerprint.ALGORITHM_ID`.

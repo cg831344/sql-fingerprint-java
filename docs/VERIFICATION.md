@@ -1,6 +1,29 @@
 # Verification record
 
-## 0.2.0-SNAPSHOT · 2026-12-31
+## 0.2.0-SNAPSHOT · V3 · 2026-12-31
+
+Offline `mvn -o clean verify` passed on Corretto 8, Temurin 11, OpenJDK 17
+and OpenJDK 21 with Maven 3.9.16 and Go 1.25.12 on macOS arm64. Each run
+completed 314 tests with no failures, errors or skips.
+
+- [ModernSqlTest](../src/test/java/com/github/cg831344/sqlfingerprint/ModernSqlTest.java)
+  adds 45 tests. The grouping cases compare a query with a same-template
+  variant and a structurally different query through both APIs. The other
+  cases check exact text, options, the recursion limit and unreliable input.
+- Coverage includes nested and recursive CTEs, window functions and
+  `QUALIFY`, grouping sets, cube, rollup, JSON, arrays, maps, structs,
+  lambdas, `UNNEST`, lateral joins and `INSERT INTO ... WITH ... SELECT`.
+  These checks exercise the fingerprint scanner without running a database.
+- All 60 fixed samples retain their V2 results. Of 3,097 comparisons,
+  1,232 match Go exactly. The [V3 snapshot](../verification/differential/java-v3-differences.tsv)
+  records 13 fixed, 15 edge and 1,837 generated differences, including 19 Go
+  panics. Compared with V2, 53 of the 3,000 generated SQL inputs changed
+  fingerprints. The corpus includes malformed input.
+- A local robustness check on JDK 17 compared both APIs on 100,000 random
+  token sequences and 30,000 generated inputs (seeds 20260101 through
+  20260110). All returned matching text and IDs without exceptions.
+
+## 0.2.0-SNAPSHOT · V2 · 2026-12-31
 
 Maven 3.9.16, Go 1.25.12, macOS arm64. A clean offline `mvn clean verify`
 passed on Corretto 8, Temurin 11, OpenJDK 17 and OpenJDK 21. Each run
@@ -17,7 +40,7 @@ modules also packaged successfully on JDK 11.
   panics return a fingerprint in V2. Many generated inputs combine multiple
   arrows, quotes, operators, comments, arrays and incomplete fragments.
   These counts do not estimate the fraction of production queries affected.
-- The [difference snapshot](../verification/differential/java-v2-differences.tsv)
+- The V2 difference snapshot
   records case name, Go ID (or `panic`) and Java ID in corpus order. The
   test checks each recorded pair and requires all other results to match
   Go. The snapshot detects further changes. The handwritten expectations
