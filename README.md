@@ -90,21 +90,10 @@ java -jar benchmarks/target/benchmarks.jar
 mvn -f examples/flink/pom.xml package
 ```
 
-The verification baseline (60 recorded Go results, the Go probe and
-`verify.py`) is in `verification/percona-baseline/`:
-
-```bash
-cd verification/percona-baseline
-go test -count=1 -v github.com/percona/go-mysql/query
-python3 verify.py
-```
-
 ## Documentation
 
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) – scope, verified inputs, limitations
-- [docs/STARROCKS_V2.md](docs/STARROCKS_V2.md) – historical rules for 0.1.0
 - [docs/ALGORITHM_VERSIONS.md](docs/ALGORITHM_VERSIONS.md) – algorithm version record
-- [docs/UPSTREAM_TEST_MAP.md](docs/UPSTREAM_TEST_MAP.md) – Go test name to Java test method mapping
 - [docs/VERIFICATION.md](docs/VERIFICATION.md) – recorded test results and how to reproduce them
 - [docs/FLINK_ROLLOUT.md](docs/FLINK_ROLLOUT.md) – shadow computation and comparison method for the Flink job
 

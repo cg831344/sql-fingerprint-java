@@ -1,9 +1,5 @@
-// probe_recover.go reads JSONL cases from stdin (the same schema as
-// cases.jsonl) and writes one JSON object per case to stdout.
-//
-// Unlike verification/percona-baseline/probe.go it recovers from a panic in
-// query.Fingerprint, so one crashing input does not hide the results of the
-// remaining cases. A recovered case is reported with "panic": true.
+// Read JSONL cases from stdin and recompute the fingerprint and ID for each.
+// Recover per case so a Go panic does not hide the remaining results.
 package main
 
 import (

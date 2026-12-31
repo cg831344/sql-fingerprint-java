@@ -1,7 +1,9 @@
 package com.github.cg831344.sqlfingerprint;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
@@ -25,15 +27,7 @@ import org.junit.jupiter.api.TestFactory;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-/**
- * Fixed acceptance test: the 60 synthetic cases recorded from the pinned Go
- * implementation. Cases are read from {@code cases.jsonl}, aligned with
- * {@code expected.jsonl} by name, and the fingerprint is compared as UTF-8
- * bytes together with the query ID.
- *
- * <p>The fixtures are copies of the verification package; this test never
- * regenerates them.</p>
- */
+/** Fixed Go inputs and results, with explicit expectations for V2 differences. */
 public class Baseline60Test {
     static final int CASE_COUNT = 60;
 
@@ -51,39 +45,22 @@ public class Baseline60Test {
         }
     }
 
-    /** Loads cases and expectations, keyed by name, asserting the files line up. */
+    /** Each recorded result already includes the SQL and its switch setting. */
     public static Map<String, Fixture> loadFixtures() throws IOException {
         Map<String, Fixture> fixtures = new LinkedHashMap<>();
-        try (BufferedReader r = open("cases.jsonl")) {
+        try (BufferedReader r = open("expected.jsonl")) {
             String line;
             while ((line = r.readLine()) != null) {
                 JsonObject o = JsonParser.parseString(line).getAsJsonObject();
                 String name = o.get("name").getAsString();
                 Fixture f = new Fixture(name, o.get("sql").getAsString(), o.get("replaceNumbersInWords").getAsBoolean());
-                assertEquals(null, fixtures.put(name, f), "duplicate case name: " + name);
-            }
-        }
-        int expectedLines = 0;
-        try (BufferedReader r = open("expected.jsonl")) {
-            String line;
-            while ((line = r.readLine()) != null) {
-                expectedLines++;
-                JsonObject o = JsonParser.parseString(line).getAsJsonObject();
-                String name = o.get("name").getAsString();
-                Fixture f = fixtures.get(name);
-                assertNotNull(f, "expected.jsonl has a case that cases.jsonl does not: " + name);
-                assertEquals(f.sql, o.get("sql").getAsString(), "sql differs between cases.jsonl and expected.jsonl: " + name);
-                assertEquals(f.replaceNumbersInWords, o.get("replaceNumbersInWords").getAsBoolean(),
-                        "replaceNumbersInWords differs: " + name);
                 f.fingerprint = o.get("fingerprint").getAsString();
                 f.id = o.get("id").getAsString();
+                assertEquals(f.id, PerconaFingerprint.id(f.fingerprint), "recorded Go ID: " + name);
+                assertNull(fixtures.put(name, f), "duplicate case name: " + name);
             }
         }
         assertEquals(CASE_COUNT, fixtures.size(), "number of cases");
-        assertEquals(CASE_COUNT, expectedLines, "number of expected lines");
-        for (Fixture f : fixtures.values()) {
-            assertNotNull(f.fingerprint, "cases.jsonl has a case that expected.jsonl does not: " + f.name);
-        }
         // Keep the original Go fixtures intact. Only the corrected arrows and
         // arrays have explicit Java expectations in this corpus.
         try (BufferedReader r = open("java-v2.tsv")) {
@@ -92,7 +69,7 @@ public class Baseline60Test {
                 String[] fields = line.split("\t", 3);
                 Fixture f = fixtures.get(fields[0]);
                 assertNotNull(f, fields[0]);
-                assertTrue(!f.fingerprint.equals(fields[2]), "redundant override: " + f.name);
+                assertNotEquals(f.fingerprint, fields[2], "redundant override: " + f.name);
                 f.id = fields[1];
                 f.fingerprint = fields[2];
             }

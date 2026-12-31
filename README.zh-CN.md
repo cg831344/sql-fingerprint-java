@@ -83,20 +83,10 @@ java -jar benchmarks/target/benchmarks.jar
 mvn -f examples/flink/pom.xml package
 ```
 
-验证基准（60 条 Go 实测结果、Go 探针与 `verify.py`）位于 `verification/percona-baseline/`：
-
-```bash
-cd verification/percona-baseline
-go test -count=1 -v github.com/percona/go-mysql/query
-python3 verify.py
-```
-
 ## 文档
 
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)：兼容范围、已验证输入、局限
-- [docs/STARROCKS_V2.md](docs/STARROCKS_V2.md)：0.1.0 的历史规则
 - [docs/ALGORITHM_VERSIONS.md](docs/ALGORITHM_VERSIONS.md)：算法版本记录
-- [docs/UPSTREAM_TEST_MAP.md](docs/UPSTREAM_TEST_MAP.md)：Go 测试名到 Java 测试方法的映射
 - [docs/VERIFICATION.md](docs/VERIFICATION.md)：实测记录与复现命令
 - [docs/FLINK_ROLLOUT.md](docs/FLINK_ROLLOUT.md)：Flink 影子计算与对比方法
 

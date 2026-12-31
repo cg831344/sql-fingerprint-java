@@ -16,7 +16,7 @@
 ## V2 behavior
 
 Both public APIs use the same scanner. The original Go data stays in
-`verification/percona-baseline`. V2 corrects known errors in that implementation.
+[expected.jsonl](../src/test/resources/baseline/expected.jsonl). V2 corrects known errors in that implementation.
 `id(text)` still computes the last eight bytes of MD5 over UTF-8 as 16 uppercase
 hex digits. Changing the text changes the grouping input.
 
@@ -55,4 +55,4 @@ hex digits. Changing the text changes the grouping input.
 Recompile clients that reference the algorithm constants because Java may
 inline them. Separate old and new aggregation keys using the
 [algorithm identifiers](ALGORITHM_VERSIONS.md), even when the query ID stays
-the same. The [V1 extension](STARROCKS_V1.md) documents the historical behavior.
+the same.
