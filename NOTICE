@@ -1,0 +1,26 @@
+sql-fingerprint-java
+Copyright (c) 2026, sql-fingerprint-java contributors
+
+This product includes software developed at Percona LLC
+(https://www.percona.com/).
+
+  Upstream module : github.com/percona/go-mysql
+  Version         : v0.0.0-20260721111653-2a02c0e64767
+  Commit          : 2a02c0e647674249997e5bb34fd115db5ebde7df
+  Source files    : query/query.go, query/query_test.go
+  License         : BSD 3-Clause ("Copyright (c) 2019, Percona LLC.")
+  Ported to Java  : src/main/java/com/github/cg831344/sqlfingerprint/internal/GoQueryFingerprint.java
+                    (state machine of Fingerprint), the test classes under
+                    src/test/java/com/github/cg831344/sqlfingerprint/upstream/
+                    (test cases and expected values from query_test.go)
+  Not ported      : the package-level mutable switches (Debug,
+                    ReplaceNumbersInWords) are per-call arguments in Java;
+                    the Debug tracing output is not ported.
+
+The full text of the BSD 3-Clause license is in LICENSE. The upstream
+copyright notice and license text are retained in the ported source file
+and in the binary distribution.
+
+sql-fingerprint-java is not endorsed by, affiliated with, or supported by
+Percona LLC. Any statement about compatibility in the documentation refers
+to the pinned upstream commit listed above only.

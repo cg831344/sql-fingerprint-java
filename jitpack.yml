@@ -1,0 +1,8 @@
+# JitPack build settings (https://docs.jitpack.io/building/).
+# JitPack runs `mvn install -DskipTests` and publishes whatever the root
+# pom produces. JDK 17 builds with --release 8 (see the jdk9-plus profile in
+# pom.xml), so the artifacts stay Java 8 compatible while the build itself
+# uses a current toolchain. The stand-alone modules (benchmarks, Flink
+# example) are not part of the root build and are not published.
+jdk:
+  - openjdk17

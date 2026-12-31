@@ -1,0 +1,15 @@
+target/
+*.class
+*.log
+.idea/
+*.iml
+.DS_Store
+# Artifacts of the stand-alone modules
+benchmarks/target/
+examples/flink/target/
+# Go build artefacts of the differential probe
+verification/differential/probe_recover
+.idea/
+.zcode/
+# shade-plugin artefacts of the stand-alone modules
+dependency-reduced-pom.xml

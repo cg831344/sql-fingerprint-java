@@ -1,0 +1,60 @@
+{"name": "simple", "sql": "SELECT * FROM users WHERE id=1", "replaceNumbersInWords": false}
+{"name": "other-value", "sql": "SELECT * FROM users WHERE id=2", "replaceNumbersInWords": false}
+{"name": "spaces", "sql": "SELECT * FROM users WHERE id = 2", "replaceNumbersInWords": false}
+{"name": "semicolon", "sql": "SELECT * FROM users WHERE id=2;", "replaceNumbersInWords": false}
+{"name": "case", "sql": "SELECT * FROM Users WHERE ID=3", "replaceNumbersInWords": false}
+{"name": "case-quoted", "sql": "SELECT * FROM `Users` WHERE `ID`=3", "replaceNumbersInWords": false}
+{"name": "in-many", "sql": "SELECT * FROM users WHERE id IN (1,2,3)", "replaceNumbersInWords": false}
+{"name": "in-one", "sql": "SELECT * FROM users WHERE id IN (4)", "replaceNumbersInWords": false}
+{"name": "in-query", "sql": "SELECT * FROM users WHERE id IN (SELECT id FROM t WHERE x=5)", "replaceNumbersInWords": false}
+{"name": "in-expr", "sql": "SELECT * FROM users WHERE id IN (x, y+1)", "replaceNumbersInWords": false}
+{"name": "values", "sql": "INSERT INTO users(id,name) VALUES (1,'a'),(2,'b')", "replaceNumbersInWords": false}
+{"name": "values-one", "sql": "INSERT INTO users(id,name) VALUES (9,'c')", "replaceNumbersInWords": false}
+{"name": "values-expr", "sql": "INSERT INTO users(id,name) VALUES (9,UPPER('c'))", "replaceNumbersInWords": false}
+{"name": "values-two", "sql": "INSERT INTO t VALUES (1,2)", "replaceNumbersInWords": false}
+{"name": "values-three", "sql": "INSERT INTO t VALUES (1,2,3)", "replaceNumbersInWords": false}
+{"name": "sort", "sql": "SELECT * FROM t ORDER BY a ASC", "replaceNumbersInWords": false}
+{"name": "sort-default", "sql": "SELECT * FROM t ORDER BY a", "replaceNumbersInWords": false}
+{"name": "sort-desc", "sql": "SELECT * FROM t ORDER BY a DESC", "replaceNumbersInWords": false}
+{"name": "plain", "sql": "SELECT * FROM t", "replaceNumbersInWords": false}
+{"name": "plain-comment", "sql": "SELECT /* foo */ * FROM t", "replaceNumbersInWords": false}
+{"name": "hint", "sql": "SELECT /*+ SET_VAR(query_timeout=100) */ * FROM t", "replaceNumbersInWords": false}
+{"name": "executable", "sql": "SELECT /*! SQL_NO_CACHE */ * FROM t", "replaceNumbersInWords": false}
+{"name": "suffix", "sql": "SELECT c FROM org235.t", "replaceNumbersInWords": false}
+{"name": "suffix-on", "sql": "SELECT c FROM org235.t", "replaceNumbersInWords": true}
+{"name": "lambda", "sql": "SELECT array_map(x -> x + 100, scores) FROM users WHERE id = 123;", "replaceNumbersInWords": false}
+{"name": "lambda2", "sql": "SELECT array_map(x -> x + 200, scores) FROM users WHERE id = 456;", "replaceNumbersInWords": false}
+{"name": "array-map", "sql": "SELECT [1,2,3], map('a',1,'b',2)", "replaceNumbersInWords": false}
+{"name": "array-map2", "sql": "SELECT [4,5,6], map('c',3,'d',4)", "replaceNumbersInWords": false}
+{"name": "json", "sql": "SELECT data -> 'name' FROM users WHERE id = 123", "replaceNumbersInWords": false}
+{"name": "json2", "sql": "SELECT data -> 'phone' FROM users WHERE id = 123", "replaceNumbersInWords": false}
+{"name": "catalog", "sql": "SELECT * FROM external_catalog.database_name.table_name WHERE id = 123", "replaceNumbersInWords": false}
+{"name": "bitmap", "sql": "SELECT bitmap_contains(bitmap_column,123) FROM users", "replaceNumbersInWords": false}
+{"name": "null", "sql": "SELECT * FROM t WHERE a IS NULL AND b = NULL", "replaceNumbersInWords": false}
+{"name": "string", "sql": "SELECT '中文🍐' AS x, 1 FROM t", "replaceNumbersInWords": false}
+{"name": "truncated", "sql": "SELECT * FROM t WHERE a='unfinished", "replaceNumbersInWords": false}
+{"name": "empty", "sql": "", "replaceNumbersInWords": false}
+{"name": "multi", "sql": "SELECT 1; SELECT 2;", "replaceNumbersInWords": false}
+{"name": "linebreak", "sql": "SELECT  *\nFROM users\tWHERE id=2", "replaceNumbersInWords": false}
+{"name": "group1", "sql": "SELECT a, count(*) FROM t GROUP BY 1", "replaceNumbersInWords": false}
+{"name": "group2", "sql": "SELECT a, count(*) FROM t GROUP BY 2", "replaceNumbersInWords": false}
+{"name": "use", "sql": "USE db01", "replaceNumbersInWords": false}
+{"name": "call", "sql": "CALL proc(1,2)", "replaceNumbersInWords": false}
+{"name": "nested", "sql": "SELECT array_filter(x -> x > 10, scores) FROM users;", "replaceNumbersInWords": false}
+{"name": "struct", "sql": "SELECT named_struct('id', 1, 'title', 'text')", "replaceNumbersInWords": false}
+{"name": "cte", "sql": "WITH t AS (SELECT 123 AS v) SELECT v FROM t WHERE v > 1", "replaceNumbersInWords": false}
+{"name": "limit", "sql": "SELECT * FROM t LIMIT 0,100", "replaceNumbersInWords": false}
+{"name": "negative", "sql": "SELECT * FROM t WHERE score=-12.25 AND y=1e5", "replaceNumbersInWords": false}
+{"name": "placeholder", "sql": "SELECT * FROM users WHERE id=?", "replaceNumbersInWords": false}
+{"name": "timestamp", "sql": "SELECT * FROM t WHERE dt > '2026-12-31'", "replaceNumbersInWords": false}
+{"name": "notin", "sql": "SELECT * FROM t WHERE id NOT IN (1,2)", "replaceNumbersInWords": false}
+{"name":"gt","sql":"SELECT data > 'name' FROM users WHERE id = 123","replaceNumbersInWords":false}
+{"name":"array1","sql":"SELECT [1,2,3]","replaceNumbersInWords":false}
+{"name":"array2","sql":"SELECT [4,5,6]","replaceNumbersInWords":false}
+{"name":"arrow","sql":"SELECT data -> 'name' FROM users","replaceNumbersInWords":false}
+{"name":"compare","sql":"SELECT data > 'name' FROM users","replaceNumbersInWords":false}
+{"name":"arrowcompact","sql":"SELECT data->'name' FROM users","replaceNumbersInWords":false}
+{"name":"hint-other","sql":"SELECT /*+ SET_VAR(query_timeout=500) */ * FROM t","replaceNumbersInWords":false}
+{"name":"sort-alt","sql":"SELECT a FROM T ORDER BY a ASC LIMIT 4","replaceNumbersInWords":false}
+{"name":"simple-lambda","sql":"SELECT array_map(x -> x + 100, scores) FROM users","replaceNumbersInWords":false}
+{"name":"simple-lambda-real","sql":"SELECT array_map(x -> x + 1, [1,2,3])","replaceNumbersInWords":false}
