@@ -31,9 +31,10 @@ Totals: 18 Go test functions, 45 named sub-tests, 90 Java assertions.
 
 | Java class | Purpose |
 |---|---|
-| `Baseline60Test` | the 60 recorded Go results (`cases.jsonl` / `expected.jsonl`), fingerprint compared as UTF-8 bytes and ID compared as text, aligned by name |
+| `Baseline60Test` | the 60 recorded Go results plus 13 explicit V2 expectations (`cases.jsonl` / `expected.jsonl`), fingerprint compared as UTF-8 bytes and ID compared as text, aligned by name |
 | `GoDifferentialTest` | seeded random corpus computed by Go (`verification/differential/probe_recover.go`) and by Java, compared case by case including panics |
 | `ConcurrencyTest` | 8 threads, mixed switch settings, results must equal the single-threaded results |
-| `ApiContractTest` | null handling, unpaired surrogates, panic mirroring, `analyze`, constants |
+| `ApiContractTest` | null handling, unpaired surrogates, compact list expansion, `analyze`, constants |
 | `starrocks.StarRocksFingerprintTest` | extension rules and status reasons |
-| `starrocks.StarRocksDeviationAllowlistTest` | all 60 baseline cases in both algorithms; differences only on the allow-list |
+| `starrocks.StarRocksBaselineTest` | both APIs agree on text and ID across all 60 cases |
+| `ScannerRegressionTest` | corrected scanner behavior, formatting, reliability and depth limits |

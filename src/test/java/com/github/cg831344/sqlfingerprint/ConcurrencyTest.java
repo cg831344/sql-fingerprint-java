@@ -41,8 +41,8 @@ class ConcurrencyTest {
         final String[][] expected = new String[2][sqls.length];
         final Result[] expectedStarRocks = new Result[sqls.length];
         for (int i = 0; i < sqls.length; i++) {
-            expected[0][i] = quiet(sqls[i], false);
-            expected[1][i] = quiet(sqls[i], true);
+            expected[0][i] = PerconaFingerprint.fingerprint(sqls[i], false);
+            expected[1][i] = PerconaFingerprint.fingerprint(sqls[i], true);
             expectedStarRocks[i] = StarRocksFingerprint.analyze(sqls[i]);
         }
 
@@ -56,7 +56,7 @@ class ConcurrencyTest {
                 for (int it = 0; it < ITERATIONS; it++) {
                     int i = (thread * 31 + it * 7) % sqls.length;
                     boolean replace = ((thread + it) & 1) == 1;
-                    String actual = quiet(sqls[i], replace);
+                    String actual = PerconaFingerprint.fingerprint(sqls[i], replace);
                     String want = expected[replace ? 1 : 0][i];
                     if (!want.equals(actual)) {
                         failures.add("thread " + thread + " replace=" + replace + " expected " + quote(want) + " got "
@@ -64,7 +64,7 @@ class ConcurrencyTest {
                     }
                     Result sr = StarRocksFingerprint.analyze(sqls[i]);
                     if (!expectedStarRocks[i].equals(sr)) {
-                        failures.add("thread " + thread + " STARROCKS_V1 result differs for input " + quote(sqls[i]));
+                        failures.add("thread " + thread + " STARROCKS_V2 result differs for input " + quote(sqls[i]));
                     }
                     if (sr.isReliable() != sr.aggregationKey().isPresent()) {
                         failures.add("aggregation key presence does not match status");
@@ -81,15 +81,6 @@ class ConcurrencyTest {
         pool.shutdown();
         assertEquals((long) THREADS * ITERATIONS, total, "all iterations ran");
         assertEquals(0, failures.size(), String.join("\n", failures));
-    }
-
-    /** Fingerprint or the panic marker; inputs that make upstream fail must do so on every thread. */
-    private static String quiet(String sql, boolean replace) {
-        try {
-            return PerconaFingerprint.fingerprint(sql, replace);
-        } catch (UpstreamPanicException e) {
-            return "<upstream panic>";
-        }
     }
 
     private static String quote(String s) {

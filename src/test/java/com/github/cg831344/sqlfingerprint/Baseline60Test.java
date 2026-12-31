@@ -84,6 +84,19 @@ public class Baseline60Test {
         for (Fixture f : fixtures.values()) {
             assertNotNull(f.fingerprint, "cases.jsonl has a case that expected.jsonl does not: " + f.name);
         }
+        // Keep the original Go fixtures intact. Only the corrected arrows and
+        // arrays have explicit Java expectations in this corpus.
+        try (BufferedReader r = open("java-v2.tsv")) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                String[] fields = line.split("\t", 3);
+                Fixture f = fixtures.get(fields[0]);
+                assertNotNull(f, fields[0]);
+                assertTrue(!f.fingerprint.equals(fields[2]), "redundant override: " + f.name);
+                f.id = fields[1];
+                f.fingerprint = fields[2];
+            }
+        }
         return fixtures;
     }
 

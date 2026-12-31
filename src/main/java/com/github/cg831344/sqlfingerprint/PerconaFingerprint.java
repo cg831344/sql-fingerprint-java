@@ -12,11 +12,9 @@ import com.github.cg831344.sqlfingerprint.internal.Utf8;
  * {@code github.com/percona/go-mysql/query}, pinned to version
  * {@code v0.0.0-20260721111653-2a02c0e64767} (commit {@link #UPSTREAM_COMMIT}).
  *
- * <p>The implementation is a statement-by-state port of the upstream state
- * machine and does not add, remove or change any normalization rule. Inputs
- * that are valid UTF-8 produce byte-for-byte the same fingerprint text as the
- * Go code; the same inputs also produce the same failures (see
- * {@link UpstreamPanicException}).</p>
+ * <p>V2 fixes scanner errors in the original implementation. It retains the
+ * upstream ID calculation and formatting rules. See docs/COMPATIBILITY.md
+ * for differences in fingerprint text.</p>
  *
  * <p>All methods are stateless and safe to call from multiple threads. Unlike
  * the Go package, the {@code ReplaceNumbersInWords} switch is a per-call
@@ -41,7 +39,7 @@ public final class PerconaFingerprint {
      * Stable identifier of this algorithm. Use it as part of any aggregation
      * key so results are never mixed with other algorithms or versions.
      */
-    public static final String ALGORITHM_ID = "PERCONA_GO_MYSQL_QUERY_2A02C0E6";
+    public static final String ALGORITHM_ID = "PERCONA_JAVA_V2";
 
     private static final char[] HEX = "0123456789abcdef".toCharArray();
 
@@ -49,27 +47,27 @@ public final class PerconaFingerprint {
     }
 
     /**
-     * Equivalent of Go {@code query.Fingerprint(sql)} with
+     * Fingerprint of {@code sql} with
      * {@code ReplaceNumbersInWords = false}.
      *
      * @throws NullPointerException if {@code sql} is null
      * @throws IllegalArgumentException if {@code sql} contains unpaired
      *         surrogates and therefore has no UTF-8 form
-     * @throws UpstreamPanicException if the upstream implementation would panic
+     * @throws UpstreamPanicException if subqueries in lists exceed 128 levels
      */
     public static String fingerprint(String sql) {
         return fingerprint(sql, false);
     }
 
     /**
-     * Equivalent of Go {@code query.Fingerprint(sql)} with the given
+     * Fingerprint of {@code sql} with the given
      * {@code ReplaceNumbersInWords} setting. With {@code true}, digits inside
      * words are replaced too ({@code org235.t} becomes {@code org?.t}).
      */
     public static String fingerprint(String sql, boolean replaceNumbersInWords) {
         Objects.requireNonNull(sql, "sql");
         byte[] input = Utf8.encode(sql);
-        return new GoQueryFingerprint().fingerprint(input, replaceNumbersInWords, GoQueryFingerprint.Rules.PERCONA);
+        return new GoQueryFingerprint().fingerprint(input, replaceNumbersInWords);
     }
 
     /**

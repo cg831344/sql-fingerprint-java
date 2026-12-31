@@ -27,11 +27,11 @@ on real data and reviewed.
   - the input is empty;
   - the library cannot process the input (`UpstreamPanicException`, text that
     is not valid Unicode);
-  - `STARROCKS_V1` reports `UNTERMINATED_STRING`, `UNTERMINATED_IDENTIFIER`,
+  - `STARROCKS_V2` reports `EMPTY_INPUT`, `UNTERMINATED_LIST`, `UNTERMINATED_STRING`, `UNTERMINATED_IDENTIFIER`,
     `UNTERMINATED_COMMENT` or `INPUT_TOO_LONG`.
 
 The collector's truncation flag is required: the scan inside the library only
-sees unclosed strings, identifiers and comments. A statement cut off after a
+sees unclosed strings, identifiers, comments and value lists. A statement cut off after a
 complete token is not detected.
 
 ## 2. What to compare
@@ -55,15 +55,14 @@ hash and the new IDs:
 2. **New groups that merge.** For each `percona_query_id` group, count the
    distinct legacy hashes and the number of distinct raw statements. A merge is
    expected for literal values. Look at groups that merge statements with
-   different table names, column names or statement types: those are
-   upstream collisions (see the table in [COMPATIBILITY.md](COMPATIBILITY.md))
-   and are the reason the STARROCKS_V1 result is computed next to it.
+   different table names, column names or statement types. Both V2 APIs
+   use the same text. StarRocks adds a reliability check.
 3. **Failure samples.** Count events per `unusableReason` and compare with the
    total. A high number of `FLAGGED_TRUNCATED` means the collector cuts
    statements before the fingerprint sees them; `UPSTREAM_PANIC` means
-   compact value lists are common in this workload.
+   the list subquery nesting limit was reached.
 4. **Top SQL by CPU.** Rank groups by `SUM(cpuMs)` for the legacy hash, the
-   Percona ID and the STARROCKS_V1 ID. The ranking by total CPU is more
+   Percona ID and the STARROCKS_V2 ID. The ranking by total CPU is more
    stable than the ranking by count, because a merge moves the sum of its
    members. Compare the top 20 of each ranking: statements that move up or
    down a lot are the ones to inspect.
@@ -104,9 +103,8 @@ GROUP BY unusable_reason;
 1. Deploy the shadow computation only. Aggregation still uses `sql_hash`.
 2. Run the comparison on a representative window (at least one full day, so
    batch jobs and periodic queries are included).
-3. Review the samples from steps 1, 2 and 4. Decide whether the Percona ID or
-   the STARROCKS_V1 ID is the better grouping for this workload; they can
-   differ, and that is expected.
+3. Review the samples from steps 1, 2 and 4. For the same options and input,
+   both V2 IDs should agree. Skip any unreliable result.
 4. Only then change the aggregation key, in a new table or with a new key
    column, keeping the old one for rollback.
 

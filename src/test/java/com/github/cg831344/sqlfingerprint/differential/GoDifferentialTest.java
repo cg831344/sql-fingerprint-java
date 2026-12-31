@@ -1,7 +1,6 @@
 package com.github.cg831344.sqlfingerprint.differential;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.ByteArrayOutputStream;
@@ -23,7 +22,6 @@ import org.junit.jupiter.api.Test;
 import com.github.cg831344.sqlfingerprint.Baseline60Test;
 import com.github.cg831344.sqlfingerprint.Baseline60Test.Fixture;
 import com.github.cg831344.sqlfingerprint.PerconaFingerprint;
-import com.github.cg831344.sqlfingerprint.UpstreamPanicException;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -56,7 +54,7 @@ class GoDifferentialTest {
     }
 
     @Test
-    void javaMatchesGoOnSeededCorpus() throws Exception {
+    void onlyRecordedDifferencesFromGoOnSeededCorpus() throws Exception {
         String goExecutable = System.getProperty("sqlfingerprint.go", "go");
         Path goroot = Paths.get(System.getProperty("sqlfingerprint.goroot", ""));
         Path probeDir = Paths.get(System.getProperty("basedir", "."), "verification", "differential").toAbsolutePath();
@@ -97,74 +95,30 @@ class GoDifferentialTest {
         Map<String, GoResult> goResults = runGoProbe(goExecutable, goroot, probeDir, corpus);
         assertEquals(corpus.size(), goResults.size(), "Go probe returned a different number of cases");
 
-        int textDiffs = 0;
-        int idDiffs = 0;
-        int goPanicJavaOk = 0;
-        int goOkJavaPanic = 0;
-        int bothPanic = 0;
-        List<String> report = new ArrayList<>();
-        for (Map.Entry<String, Fixture> e : corpus.entrySet()) {
-            Fixture f = e.getValue();
+        // Pin both sides of every difference. A new, changed or disappearing
+        // difference must be reviewed, even for malformed generated SQL.
+        List<String> changes = new ArrayList<>();
+        int recovered = 0;
+        for (Fixture f : corpus.values()) {
             GoResult g = goResults.get(f.name);
-            String javaFingerprint = null;
-            boolean javaPanic = false;
-            try {
-                javaFingerprint = PerconaFingerprint.fingerprint(f.sql, f.replaceNumbersInWords);
-            } catch (UpstreamPanicException ex) {
-                javaPanic = true;
-            }
-            if (g.panic && javaPanic) {
-                bothPanic++;
+            String actual = PerconaFingerprint.fingerprint(f.sql, f.replaceNumbersInWords);
+            String id = PerconaFingerprint.id(actual);
+            if (g.panic) {
+                recovered++;
+            } else if (actual.equals(g.fingerprint)) {
+                assertEquals(g.id, id, f.name);
                 continue;
             }
-            if (g.panic != javaPanic) {
-                if (g.panic) {
-                    goPanicJavaOk++;
-                    report.add("go panic / java ok     [" + f.name + "] replace=" + f.replaceNumbersInWords
-                            + " java=" + quote(javaFingerprint) + " sql=" + quote(f.sql));
-                } else {
-                    goOkJavaPanic++;
-                    report.add("go ok / java panic     [" + f.name + "] replace=" + f.replaceNumbersInWords
-                            + " go=" + quote(g.fingerprint) + " sql=" + quote(f.sql));
-                }
-                continue;
-            }
-            if (!g.fingerprint.equals(javaFingerprint)) {
-                textDiffs++;
-                report.add("fingerprint text diff  [" + f.name + "] replace=" + f.replaceNumbersInWords
-                        + "\n    go  =" + quote(g.fingerprint) + "\n    java=" + quote(javaFingerprint)
-                        + "\n    sql =" + quote(f.sql));
-                continue;
-            }
-            String javaId = PerconaFingerprint.id(javaFingerprint);
-            if (!g.id.equals(javaId)) {
-                idDiffs++;
-                report.add("id diff                [" + f.name + "] go=" + g.id + " java=" + javaId + " sql="
-                        + quote(f.sql));
-            }
+            changes.add(f.name + "\t" + (g.panic ? "panic" : g.id) + "\t" + id);
         }
-
-        int total = corpus.size();
-        int mismatches = textDiffs + idDiffs + goPanicJavaOk + goOkJavaPanic;
-        StringBuilder summary = new StringBuilder();
-        summary.append("\n=== Go vs Java differential report ===\n");
-        summary.append("go executable      : ").append(goExecutable).append('\n');
-        summary.append("denominator (cases): ").append(total).append(" (60 baseline + ").append(RANDOM_CASES)
-                .append(" generated + ").append(edge).append(" edge)\n");
-        summary.append("matching           : ").append(total - mismatches).append(" (of which both panic: ")
-                .append(bothPanic).append(")\n");
-        summary.append("fingerprint diffs  : ").append(textDiffs).append('\n');
-        summary.append("id diffs           : ").append(idDiffs).append('\n');
-        summary.append("go panic / java ok : ").append(goPanicJavaOk).append('\n');
-        summary.append("go ok / java panic : ").append(goOkJavaPanic).append('\n');
-        summary.append("crashes            : 0 (probe recovered; see panic counts)\n");
-        summary.append("skipped            : 0\n");
-        for (String line : report) {
-            summary.append("  ").append(line).append('\n');
+        System.out.printf("Go vs Java: %d cases, %d identical, %d changed (including %d Go panics)%n",
+                corpus.size(), corpus.size() - changes.size(), changes.size(), recovered);
+        Path expected = probeDir.resolve("java-v2-differences.tsv");
+        List<String> recorded = Files.readAllLines(expected, StandardCharsets.UTF_8);
+        assertEquals(recorded.size(), changes.size(), "number of differences from Go");
+        for (int i = 0; i < changes.size(); i++) {
+            assertEquals(recorded.get(i), changes.get(i), "case, Go ID, Java ID");
         }
-        System.out.println(summary);
-        assertEquals(0, mismatches, summary.toString());
-        assertTrue(total > 0);
     }
 
     private static boolean isGoAvailable(String goExecutable) {
@@ -260,8 +214,4 @@ class GoDifferentialTest {
         return out.toByteArray();
     }
 
-    private static String quote(String s) {
-        return s == null ? "null" : "\"" + s.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
-                .replace("\t", "\\t").replace("\u0000", "\\0") + "\"";
-    }
 }

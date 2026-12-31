@@ -20,7 +20,7 @@ public class EnrichedEvent implements Serializable {
     private StarRocksFingerprint.Result starRocks;
     /** Key for the Percona grouping: source|dialect|algorithm|switch|db|queryId */
     private String perconaKey;
-    /** Key for the STARROCKS_V1 grouping, or null when the result is unreliable. */
+    /** Key for the STARROCKS_V2 grouping, or null when the result is unreliable. */
     private String starRocksKey;
     /** Why neither result may be used as a normal aggregation key, or null. */
     private String unusableReason;

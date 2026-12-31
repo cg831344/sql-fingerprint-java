@@ -1,0 +1,13 @@
+lambda	672640E48A1B212C	select array_map(x -> x + ?, scores) from users where id = ?;
+lambda2	672640E48A1B212C	select array_map(x -> x + ?, scores) from users where id = ?;
+array-map	DCDD8A103BD15C54	select [?,?,?], map(?,?,?,?)
+array-map2	DCDD8A103BD15C54	select [?,?,?], map(?,?,?,?)
+json	8E52E89918B4172F	select data -> ? from users where id = ?
+json2	8E52E89918B4172F	select data -> ? from users where id = ?
+nested	F057587183F77C1F	select array_filter(x -> x > ?, scores) from users;
+array1	C54BA6B59CCDB0EB	select [?,?,?]
+array2	C54BA6B59CCDB0EB	select [?,?,?]
+arrow	F1E6FDEADE2BC982	select data -> ? from users
+arrowcompact	6F1C0B7D8108208F	select data->? from users
+simple-lambda	B4B5FE27CBF25A57	select array_map(x -> x + ?, scores) from users
+simple-lambda-real	00F270E7EDD2EF62	select array_map(x -> x + ?, [?,?,?])

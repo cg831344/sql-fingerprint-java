@@ -1,17 +1,11 @@
 # sql-fingerprint-java
 
-SQL fingerprint and query ID for Java 8+, ported from the Percona Go
-implementation, with an explicit StarRocks extension.
+A thread-safe Java 8+ SQL fingerprint and query ID library derived from
+[Percona Go](https://github.com/percona/go-mysql/blob/2a02c0e647674249997e5bb34fd115db5ebde7df/query/query.go).
+No runtime dependencies.
 
-- **Compatible core**: a statement-by-state port of `Fingerprint` and `Id` in
-  [`github.com/percona/go-mysql/query`](https://github.com/percona/go-mysql/blob/2a02c0e647674249997e5bb34fd115db5ebde7df/query/query.go),
-  pinned to commit `2a02c0e647674249997e5bb34fd115db5ebde7df`. For valid UTF-8
-  input it produces byte-for-byte the same fingerprint text and the same
-  query ID as the Go code, including the upstream quirks.
-- **STARROCKS_V1**: an opt-in extension that keeps `->` / `->>` arrows and
-  normalizes the first element of array literals. It never changes the
-  compatible core.
-- Java 8 compatible, no runtime dependencies, stateless and thread-safe.
+- **PERCONA_JAVA_V2** corrects list, operator, array, quoting and comment handling while retaining the existing spacing and semicolon rules.
+- **STARROCKS_V2** uses the same fingerprint rules and adds a length limit, reliability checks and an aggregation key.
 
 Not endorsed by Percona. See [NOTICE](NOTICE) and [LICENSE](LICENSE).
 
@@ -23,47 +17,31 @@ scope only). The Go differential test additionally needs the Go toolchain
 
 ## Dependency
 
-Maven coordinates (after the library is available from a repository):
+Run `mvn install` in the project root to use this development version locally.
 
 ```xml
 <dependency>
   <groupId>com.github.cg831344</groupId>
   <artifactId>sql-fingerprint-java</artifactId>
-  <version>0.1.0</version>
-</dependency>
-```
-
-Via JitPack, once a tag `v0.1.0` exists:
-
-```xml
-<repositories>
-  <repository>
-    <id>jitpack.io</id>
-    <url>https://jitpack.io</url>
-  </repository>
-</repositories>
-
-<dependency>
-  <groupId>com.github.cg831344</groupId>
-  <artifactId>sql-fingerprint-java</artifactId>
-  <version>v0.1.0</version>
+  <version>0.2.0-SNAPSHOT</version>
 </dependency>
 ```
 
 ## Usage
 
 ```java
+import com.github.cg831344.sqlfingerprint.Analysis;
 import com.github.cg831344.sqlfingerprint.PerconaFingerprint;
 import com.github.cg831344.sqlfingerprint.starrocks.StarRocksFingerprint;
 
-// Percona-compatible: same text and same ID as the Go implementation
+// Compute the fingerprint and query ID
 String fp = PerconaFingerprint.fingerprint("SELECT * FROM users WHERE id=1");
 // "select * from users where id=?"
 
 String id = PerconaFingerprint.id(fp);
 // "CFBB5352F61B370B"
 
-PerconaFingerprint.Analysis a = PerconaFingerprint.analyze("SELECT * FROM users WHERE id=1");
+Analysis a = PerconaFingerprint.analyze("SELECT * FROM users WHERE id=1");
 a.fingerprint(); // computed once, then hashed
 a.queryId();
 
@@ -72,35 +50,28 @@ PerconaFingerprint.fingerprint("SELECT c FROM org235.t", true); // "select c fro
 
 // StarRocks extension: must be selected explicitly
 StarRocksFingerprint.Result r = StarRocksFingerprint.analyze("SELECT array_map(x -> x + 1, [1,2,3])");
-r.algorithmId();      // "STARROCKS_V1"
+r.algorithmId();      // "STARROCKS_V2"
 r.fingerprint().get(); // "select array_map(x -> x + ?, [?,?,?])"
 r.isReliable();        // false for empty, too long or obviously unterminated input
-r.aggregationKey();    // "STARROCKS_V1:<id>" or empty when not reliable
+r.aggregationKey();    // "STARROCKS_V2:<id>" or empty when not reliable
 ```
 
 Keep `PerconaFingerprint.ALGORITHM_ID` (or `Result.algorithmId()`) in any
 aggregation key together with the source, dialect, switch and database, so
 results of different algorithms and versions are never mixed.
 
-Fingerprint text can still contain literals (for example table or column
-names, and the first element of an array literal in the compatible core). Do
+Fingerprint text can still contain literals (for example table or column names). Do
 not write it or the raw SQL to logs.
 
-## What "compatible" means
+## Upgrading from 0.1.0
 
-The scope is deliberate and narrow; see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)
-for the full list.
+`a IN(1)` now produces `a in(?+)`. Compact `a-b`, `a+b` and `b` produce three distinct fingerprints. The ID calculation for identical text is unchanged, but some inputs produce different text.
 
-- Inputs are Java strings that are valid Unicode (no unpaired surrogates).
-  Anything else is rejected with `IllegalArgumentException`.
-- Upstream fails with a panic on some inputs (for example the compact list
-  `a in(1)`); the port throws `UpstreamPanicException` in exactly the same
-  cases and never returns a truncated result.
-- The pinned upstream is the only compatibility baseline. pt-fingerprint,
-  database-native digests and Druid were not used as references.
-- A finite set of cases is verified; this is not a claim that every
-  possible SQL statement behaves identically, nor a performance claim
-  against other libraries.
+Both algorithm identifiers changed. Recompile consumers that reference the old Java constants and partition keys by algorithm. See [compatibility notes](docs/COMPATIBILITY.md).
+
+- Unpaired surrogates cause `IllegalArgumentException`.
+- More than 128 levels of subqueries in lists cause `UpstreamPanicException`. The StarRocks API reports an unreliable result without a key.
+- StarRocks flags empty fingerprints and obviously unclosed input. Keep the collector’s truncation flag for input cut after a complete token.
 
 ## Build and test
 
@@ -131,7 +102,7 @@ python3 verify.py
 ## Documentation
 
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) – scope, verified inputs, limitations
-- [docs/STARROCKS_V1.md](docs/STARROCKS_V1.md) – extension rules and the list of permitted differences
+- [docs/STARROCKS_V2.md](docs/STARROCKS_V2.md) – historical rules for 0.1.0
 - [docs/ALGORITHM_VERSIONS.md](docs/ALGORITHM_VERSIONS.md) – algorithm version record
 - [docs/UPSTREAM_TEST_MAP.md](docs/UPSTREAM_TEST_MAP.md) – Go test name to Java test method mapping
 - [docs/VERIFICATION.md](docs/VERIFICATION.md) – recorded test results and how to reproduce them

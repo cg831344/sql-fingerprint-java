@@ -12,7 +12,7 @@
 
   <groupId>com.github.cg831344</groupId>
   <artifactId>sql-fingerprint-java-benchmarks</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0-SNAPSHOT</version>
 
   <name>sql-fingerprint-java JMH benchmarks</name>
 
@@ -40,7 +40,7 @@
     <dependency>
       <groupId>com.github.cg831344</groupId>
       <artifactId>sql-fingerprint-java</artifactId>
-      <version>0.1.0</version>
+      <version>0.2.0-SNAPSHOT</version>
     </dependency>
     <dependency>
       <groupId>org.openjdk.jmh</groupId>

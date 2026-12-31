@@ -8,6 +8,8 @@ changes; an existing row is never edited.
 |---|---|---|---|---|
 | `PERCONA_GO_MYSQL_QUERY_2A02C0E6` | 0.1.0 | `github.com/percona/go-mysql` `v0.0.0-20260721111653-2a02c0e64767`, commit `2a02c0e647674249997e5bb34fd115db5ebde7df`; `ReplaceNumbersInWords` is part of the key, not of the identifier | initial port of `Fingerprint` and `Id` | 2026-12-31 |
 | `STARROCKS_V1` | 0.1.0 | Percona rules above plus: keep `->` / `->>`; `[` starts a number like `(` and `,` | initial extension | 2026-12-31 |
+| `PERCONA_JAVA_V2` | 0.2.0-SNAPSHOT | same upstream, corrected Java scanner | operators, arrays, lists, literals, comments and UTF-8 output | 2026-12-31 |
+| `STARROCKS_V2` | 0.2.0-SNAPSHOT | shared V2 scanner | same text and ID as the Java core, rejects empty fingerprints and unclosed lists for aggregation | 2026-12-31 |
 
 The identifier is exposed as `PerconaFingerprint.ALGORITHM_ID` and
 `StarRocksFingerprint.ALGORITHM_ID`.

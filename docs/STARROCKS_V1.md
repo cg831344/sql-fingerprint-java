@@ -1,4 +1,6 @@
-# STARROCKS_V1 extension
+# STARROCKS_V1 extension (0.1.0 archive)
+
+For the current scanner and reliability rules, see [V2 compatibility](COMPATIBILITY.md).
 
 `STARROCKS_V1` is an extension of `sql-fingerprint-java`, not a Percona
 algorithm. It exists because two upstream behaviours are wrong for StarRocks

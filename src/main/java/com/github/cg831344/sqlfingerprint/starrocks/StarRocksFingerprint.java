@@ -9,45 +9,27 @@ import com.github.cg831344.sqlfingerprint.internal.GoQueryFingerprint;
 import com.github.cg831344.sqlfingerprint.internal.Utf8;
 
 /**
- * STARROCKS_V1: the Percona-compatible fingerprint with two explicit,
- * test-backed changes for StarRocks SQL. It must be selected explicitly; it
- * never changes {@link PerconaFingerprint}.
- *
- * <p>The extension runs the same state machine on the original input with two
- * rules switched on (see {@link #ALGORITHM_ID}):
- * {@code ->} and {@code ->>} are kept as one operator instead of losing the
- * dash, and the first element of an array literal is normalized like every
- * other element. Nothing is rewritten after the fact, so symbols inside
- * strings, comments and backtick identifiers are never touched.</p>
- *
- * <p>Every result carries an {@link Status} and a {@link Reason}. Results that
- * are not {@link Status#OK} must not be used as aggregation keys: the
- * fingerprint of a truncated or unterminated statement is deterministic but
- * meaningless for grouping. The check only catches what is obvious to a
- * scanner (an unclosed quote, identifier or comment); it is not a syntax
- * check and does not detect every truncation.</p>
- *
- * <p>The query ID uses the same digest function as
- * {@link PerconaFingerprint#id(String)} but is computed over a different
- * fingerprint text. Keep {@link #ALGORITHM_ID} in the aggregation key so the
- * two are never confused.</p>
+ * Uses the same V2 scanner and query ID calculation as {@link PerconaFingerprint}.
+ * The result also reports whether the fingerprint can be used for grouping.
+ * An empty fingerprint or an unclosed string, identifier, comment or value
+ * list is unreliable. This scan cannot detect every form of truncated SQL.
  */
 public final class StarRocksFingerprint {
     /** Identifier of this extension. Change it whenever a rule changes. */
-    public static final String ALGORITHM_ID = "STARROCKS_V1";
+    public static final String ALGORITHM_ID = "STARROCKS_V2";
 
     /** Whether the result may be used as an aggregation key. */
     public enum Status {
         /** Fingerprint computed and no obviously unclosed construct was found. */
         OK,
-        /** Input is empty, too long, unterminated, or the upstream scanner cannot handle it. */
+        /** Input is empty, too long, unterminated, or nested too deeply. */
         UNRELIABLE
     }
 
     /** Why a result is {@link Status#UNRELIABLE}. */
     public enum Reason {
         NONE,
-        /** The input is the empty string. */
+        /** The input is empty or contains no fingerprintable text. */
         EMPTY_INPUT,
         /** The input is longer than the configured maximum. */
         INPUT_TOO_LONG,
@@ -57,8 +39,10 @@ public final class StarRocksFingerprint {
         UNTERMINATED_IDENTIFIER,
         /** A block comment is not closed. */
         UNTERMINATED_COMMENT,
-        /** The upstream scanner would fail on this input (see {@link UpstreamPanicException}). */
-        UPSTREAM_PANIC
+        /** Subquery nesting exceeds the scanner limit (see {@link UpstreamPanicException}). */
+        UPSTREAM_PANIC,
+        /** An IN or VALUES list is not closed. */
+        UNTERMINATED_LIST
     }
 
     private StarRocksFingerprint() {
@@ -100,11 +84,14 @@ public final class StarRocksFingerprint {
         GoQueryFingerprint engine = new GoQueryFingerprint();
         String fingerprint;
         try {
-            fingerprint = engine.fingerprint(input, replaceNumbersInWords, GoQueryFingerprint.Rules.STARROCKS);
+            fingerprint = engine.fingerprint(input, replaceNumbersInWords);
         } catch (UpstreamPanicException e) {
             return unreliable(Reason.UPSTREAM_PANIC, null);
         }
         Reason reason = unclosedReason(engine.finalState);
+        if (reason == Reason.NONE && fingerprint.isEmpty()) {
+            reason = Reason.EMPTY_INPUT;
+        }
         String queryId = PerconaFingerprint.id(fingerprint);
         if (reason != Reason.NONE) {
             return new Result(Status.UNRELIABLE, reason, fingerprint, queryId);
@@ -114,12 +101,13 @@ public final class StarRocksFingerprint {
 
     private static Reason unclosedReason(byte finalState) {
         switch (finalState) {
+        case GoQueryFingerprint.inValues:
+            return Reason.UNTERMINATED_LIST;
         case GoQueryFingerprint.inQuote:
             return Reason.UNTERMINATED_STRING;
         case GoQueryFingerprint.inBackticks:
             return Reason.UNTERMINATED_IDENTIFIER;
         case GoQueryFingerprint.inMLC:
-        case GoQueryFingerprint.mlcOrMySQLCode:
             return Reason.UNTERMINATED_COMMENT;
         default:
             return Reason.NONE;
@@ -177,7 +165,7 @@ public final class StarRocksFingerprint {
         }
 
         /**
-         * {@code STARROCKS_V1:<queryId>}, or empty when the result is not
+         * {@code STARROCKS_V2:<queryId>}, or empty when the result is not
          * {@link Status#OK}.
          */
         public Optional<String> aggregationKey() {

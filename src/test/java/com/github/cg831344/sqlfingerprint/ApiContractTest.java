@@ -41,22 +41,19 @@ class ApiContractTest {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> PerconaFingerprint.fingerprint(sql + "\uD800"));
         assertFalse(e.getMessage().contains("secret"));
-        UpstreamPanicException p = assertThrows(UpstreamPanicException.class,
-                () -> PerconaFingerprint.fingerprint("select a in(1)"));
-        assertFalse(p.getMessage().contains("select"));
-        assertTrue(p.getMessage().contains("length"));
     }
 
     @Test
-    void upstreamPanicIsMirrored() {
-        // A compact value list makes the upstream output one byte longer than its
-        // buffer; Go panics, the port reports the same condition.
-        assertThrows(UpstreamPanicException.class, () -> PerconaFingerprint.fingerprint("select a in(1)"));
-        assertThrows(UpstreamPanicException.class, () -> PerconaFingerprint.fingerprint("select a in(1) and b in(2)"));
-        assertThrows(UpstreamPanicException.class,
-                () -> PerconaFingerprint.fingerprint("insert into t values(1) on duplicate key update a=1"));
-        // With a space the output fits, as in Go.
-        assertEquals("select a in(?+) and b in(?+)", PerconaFingerprint.fingerprint("select a in (1) and b in (2)"));
+    void compactListsCanGrowPastInputLength() {
+        StringBuilder sql = new StringBuilder("select a in(1)");
+        StringBuilder expected = new StringBuilder("select a in(?+)");
+        for (int i = 0; i < 500; i++) {
+            sql.append(" and b in(2)");
+            expected.append(" and b in(?+)");
+        }
+        assertEquals(expected.toString(), PerconaFingerprint.fingerprint(sql.toString()));
+        assertEquals("insert into t values(?+) on duplicate key update a=?",
+                PerconaFingerprint.fingerprint("insert into t values(1) on duplicate key update a=1"));
     }
 
     @Test
@@ -95,7 +92,7 @@ class ApiContractTest {
         assertEquals("v0.0.0-20260721111653-2a02c0e64767", PerconaFingerprint.UPSTREAM_VERSION);
         assertEquals("2a02c0e647674249997e5bb34fd115db5ebde7df", PerconaFingerprint.UPSTREAM_COMMIT);
         assertEquals("github.com/percona/go-mysql", PerconaFingerprint.UPSTREAM_MODULE);
-        assertEquals("PERCONA_GO_MYSQL_QUERY_2A02C0E6", PerconaFingerprint.ALGORITHM_ID);
+        assertEquals("PERCONA_JAVA_V2", PerconaFingerprint.ALGORITHM_ID);
     }
 
     @Test
